@@ -38,19 +38,32 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-rag_service = RAGService(
-    persist_directory=VECTORSTORE_DIR,
-    collection_name=settings.chroma_collection,
-    provider=settings.provider(),
-    embedding_model=settings.embedding_model,
-    api_key=settings.active_api_key(),
-)
-agent = FinancialRiskAgent(
-    provider=settings.provider(),
-    model_name=settings.model_name,
-    api_key=settings.active_api_key(),
-    rag_service=rag_service,
-)
+# Lazy initialization to defer errors until first use
+_rag_service = None
+_agent = None
+
+def get_rag_service():
+    global _rag_service
+    if _rag_service is None:
+        _rag_service = RAGService(
+            persist_directory=VECTORSTORE_DIR,
+            collection_name=settings.chroma_collection,
+            provider=settings.provider(),
+            embedding_model=settings.embedding_model,
+            api_key=settings.active_api_key(),
+        )
+    return _rag_service
+
+def get_agent():
+    global _agent
+    if _agent is None:
+        _agent = FinancialRiskAgent(
+            provider=settings.provider(),
+            model_name=settings.model_name,
+            api_key=settings.active_api_key(),
+            rag_service=get_rag_service(),
+        )
+    return _agent
 
 uploaded_documents: List[DocumentItem] = []
 analysis_history: Dict[str, List[AnalysisHistoryItem]] = defaultdict(list)
@@ -74,7 +87,7 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
     destination.write_bytes(content)
 
     try:
-        chunk_count = rag_service.ingest_file(destination)
+        chunk_count = get_rag_service().ingest_file(destination)
     except Exception as exc:
         logger.exception("Failed to ingest uploaded file")
         raise HTTPException(status_code=500, detail=f"Ingestion failed: {exc}") from exc
@@ -97,12 +110,12 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
 
 @app.post("/analyze", response_model=RiskAnalysisResponse)
 def analyze_risk(payload: AnalysisRequest) -> RiskAnalysisResponse:
-    if not rag_service.has_documents():
+    if not get_rag_service().has_documents():
         raise HTTPException(status_code=400, detail="No documents indexed. Upload a PDF/CSV first.")
 
     try:
         session_id = payload.session_id or "default"
-        result = agent.analyze(query=payload.query, session_id=session_id)
+        result = get_agent().analyze(query=payload.query, session_id=session_id)
         analysis_history[session_id].insert(
             0,
             AnalysisHistoryItem(
@@ -129,7 +142,7 @@ def list_documents() -> List[DocumentItem]:
 def stats() -> StatsResponse:
     return StatsResponse(
         documents_count=len(uploaded_documents),
-        indexed_chunks=rag_service.total_chunks(),
+        indexed_chunks=get_rag_service().total_chunks(),
         provider=settings.provider(),
         model_name=settings.model_name,
         collection=settings.chroma_collection,
