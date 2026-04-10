@@ -1,0 +1,60 @@
+from pathlib import Path
+from typing import Optional
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+UPLOAD_DIR = DATA_DIR / "uploads"
+VECTORSTORE_DIR = DATA_DIR / "vectorstore"
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    app_name: str = "AI Financial Risk Copilot"
+    app_version: str = "1.0.0"
+    llm_provider: str = "openai"
+    openai_api_key: Optional[str] = None
+    google_api_key: Optional[str] = None
+    model_name: str = "gpt-4o-mini"
+    embedding_model: str = "text-embedding-3-small"
+    chroma_collection: str = "financial_docs"
+    log_level: str = "INFO"
+    cors_origins: str = "*"
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    def provider(self) -> str:
+        return self.llm_provider.lower().strip()
+
+    def active_api_key(self) -> str:
+        provider = self.provider()
+        if provider == "openai":
+            if not self.openai_api_key:
+                raise ValueError("OPENAI_API_KEY is required when LLM_PROVIDER=openai")
+            return self.openai_api_key
+        if provider == "gemini":
+            if not self.google_api_key:
+                raise ValueError("GOOGLE_API_KEY is required when LLM_PROVIDER=gemini")
+            return self.google_api_key
+        raise ValueError("LLM_PROVIDER must be either 'openai' or 'gemini'")
+
+    def cors_origins_list(self) -> list[str]:
+        raw = self.cors_origins.strip()
+        if raw == "*":
+            return ["*"]
+        return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+settings = Settings()
+
+# Ensure runtime directories exist.
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+VECTORSTORE_DIR.mkdir(parents=True, exist_ok=True)
