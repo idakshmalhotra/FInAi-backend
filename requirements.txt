@@ -11,6 +11,7 @@ langchain-community==0.3.21
 langchain-chroma==0.2.2
 chromadb==0.6.3
 sentence-transformers==3.0.1
+scikit-learn==1.5.2
 pypdf==5.4.0
 pandas==2.2.3
 tenacity==9.1.2
