@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     chroma_collection: str = "financial_docs"
     log_level: str = "INFO"
     cors_origins: str = "*"
+    upload_max_mb: int = 20
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -51,6 +52,9 @@ class Settings(BaseSettings):
         if raw == "*":
             return ["*"]
         return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+    def upload_max_bytes(self) -> int:
+        return max(1, self.upload_max_mb) * 1024 * 1024
 
 
 settings = Settings()

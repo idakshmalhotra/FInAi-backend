@@ -83,8 +83,22 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
     saved_name = f"{uuid.uuid4()}_{file.filename}"
     destination = UPLOAD_DIR / saved_name
 
-    content = await file.read()
-    destination.write_bytes(content)
+    max_bytes = settings.upload_max_bytes()
+    current_size = 0
+    with destination.open("wb") as out_file:
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            current_size += len(chunk)
+            if current_size > max_bytes:
+                out_file.close()
+                destination.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File too large. Maximum allowed size is {settings.upload_max_mb} MB.",
+                )
+            out_file.write(chunk)
 
     try:
         chunk_count = get_rag_service().ingest_file(destination)
