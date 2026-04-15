@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Optional
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -15,10 +15,11 @@ class Settings(BaseSettings):
 
     app_name: str = "AI Financial Risk Copilot"
     app_version: str = "1.0.0"
-    llm_provider: str = "openai"
+    llm_provider: str = "groq"
     openai_api_key: Optional[str] = None
     google_api_key: Optional[str] = None
-    model_name: str = "gpt-4o-mini"
+    groq_api_key: Optional[str] = None
+    model_name: str = "groq/compound"
     embedding_model: str = "text-embedding-3-small"
     chroma_collection: str = "financial_docs"
     log_level: str = "INFO"
@@ -26,11 +27,23 @@ class Settings(BaseSettings):
     upload_max_mb: int = 20
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(BASE_DIR / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls,
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ):
+        # Prefer backend/.env over inherited shell env vars to keep runtime stable.
+        return init_settings, dotenv_settings, env_settings, file_secret_settings
 
     def provider(self) -> str:
         return self.llm_provider.lower().strip()
@@ -45,7 +58,11 @@ class Settings(BaseSettings):
             if not self.google_api_key:
                 raise ValueError("GOOGLE_API_KEY is required when LLM_PROVIDER=gemini")
             return self.google_api_key
-        raise ValueError("LLM_PROVIDER must be either 'openai' or 'gemini'")
+        if provider == "groq":
+            if not self.groq_api_key:
+                raise ValueError("GROQ_API_KEY is required when LLM_PROVIDER=groq")
+            return self.groq_api_key
+        raise ValueError("LLM_PROVIDER must be one of: 'openai', 'gemini', 'groq'")
 
     def cors_origins_list(self) -> list[str]:
         raw = self.cors_origins.strip()

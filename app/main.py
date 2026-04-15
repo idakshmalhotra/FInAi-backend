@@ -68,6 +68,8 @@ def get_agent():
 uploaded_documents: List[DocumentItem] = []
 analysis_history: Dict[str, List[AnalysisHistoryItem]] = defaultdict(list)
 
+logger.info("Configured LLM provider=%s model=%s", settings.provider(), settings.model_name)
+
 
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:

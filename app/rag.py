@@ -65,12 +65,12 @@ class RAGService:
                 model=embedding_model,
                 openai_api_key=api_key,
             )
-        elif provider == "gemini":
-            # Gemini is used for chat generation; embeddings run locally to avoid
-            # Google embedding API version/model compatibility issues.
+        elif provider in {"gemini", "groq"}:
+            # Gemini and Groq are used for chat generation; embeddings run locally to avoid
+            # provider-specific embedding API compatibility issues.
             self.embeddings = LocalHashingEmbeddings()
         else:
-            raise ValueError("Unsupported provider. Use 'openai' or 'gemini'.")
+            raise ValueError("Unsupported provider. Use 'openai', 'gemini', or 'groq'.")
 
         self.vectorstore = Chroma(
             collection_name=collection_name,

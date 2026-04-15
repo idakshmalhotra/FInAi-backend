@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Backend runtime data
+backend/.env
+backend/data/uploads/*
+backend/data/vectorstore/*
+!backend/data/uploads/.gitkeep
+!backend/data/vectorstore/.gitkeep
+node_modules/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
+# OS
+.DS_Store
+Thumbs.db
